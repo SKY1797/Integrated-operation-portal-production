@@ -2,7 +2,6 @@
 let appState = {
     module: 'LOGIN', // Start at LOGIN instead of HOME
     isAuthenticated: false, // New authentication flag
-    docsPath: [],
     protectionArea: null,
     protectionEquip: null,
     electricalUnit: null
@@ -11,13 +10,12 @@ let appState = {
 // Safe access for static modules
 const elecData = typeof electricalData !== 'undefined' ? electricalData : {};
 const protData = typeof protectionData !== 'undefined' ? protectionData : {};
-const empData = typeof employeeData !== 'undefined' ? employeeData : {};
 
-// DYNAMIC DOCS DATA
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby2wGBqPtlHr02TTVi25C5GBK7QKWwiYX5uyFYO_EkVMxe6zJexKrWNTEVo0eHBkL_p/exec';
-let docData = [];
-let isDocsLoading = false;
-let docsError = null;
+// For employee log-in check
+const AUTH_API_URL = 'https://script.google.com/macros/s/AKfycbxXWpzssxXDkF40p-VNRWVPE85g4WoSw12e0dS2D7_MdfVM6qsOfHlz-dJEmif01TlB/exec';
+
+// OPERATION DOCUMENTS POWER APP URL
+const DOCS_POWERAPP_URL = 'https://apps.powerapps.com/play/e/default-2c631f90-6a65-4bb3-a626-c0f6f5790a9a/a/5fe219d4-7306-4828-866a-2a69bce13f63?tenantId=2c631f90-6a65-4bb3-a626-c0f6f5790a9a&hint=ca60cad3-ee40-468a-80d2-a3a30d2ffa37&sourcetime=1795866661134';
 
 // Modern SVG Icons
 const iconArrowRight = `<svg class="card-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>`;
@@ -52,48 +50,8 @@ document.addEventListener('DOMContentLoaded', () => {
         appState.isAuthenticated = false;
         appState.module = 'LOGIN';
     }
-
-    initDocsData(); // Background fetch on launch
     renderApp();
 });
-
-// --------------------------------- Dynamic Data Initialization ---------------------------------
-async function initDocsData() {
-    // 1. Check Cache for instant load
-    const cachedData = localStorage.getItem('opsPortalDocsData');
-    if (cachedData) {
-        try {
-            docData = JSON.parse(cachedData);
-            if (appState.module === 'DOCS') renderApp(); // Re-render if already on docs
-        } catch (e) {
-            console.error("Cache parsing error", e);
-        }
-    } else {
-        isDocsLoading = true;
-        if (appState.module === 'DOCS') renderApp(); // Show loading if no cache
-    }
-
-    // 2. Fetch fresh from Google Apps Script
-    try {
-        const response = await fetch(SCRIPT_URL);
-        const rawText = await response.text();
-        const freshData = JSON.parse(rawText);
-
-        if (freshData.error) {
-            docsError = freshData.error;
-        } else {
-            localStorage.setItem('opsPortalDocsData', rawText); // Save for next time
-            docData = freshData;
-            docsError = null;
-        }
-    } catch (error) {
-        console.error("Network fetch failed.", error);
-        docsError = "Network error. Showing cached data if available.";
-    } finally {
-        isDocsLoading = false;
-        if (appState.module === 'DOCS') renderApp(); // Render with updated data silently
-    }
-}
 
 // --------------------------------- State & Routing ---------------------------------
 function updateState(newState, pushHistory = true) {
@@ -108,7 +66,7 @@ function handlePopState(event) {
     if (event.state) {
         appState = event.state;
     } else {
-        appState = { module: 'HOME', docsPath: [], protectionArea: null, protectionEquip: null, electricalUnit: null };
+        appState = { module: 'HOME', protectionArea: null, protectionEquip: null, electricalUnit: null };
     }
     renderApp();
 }
@@ -132,13 +90,12 @@ function updateHeader() {
         if (appState.module === 'ELECTRICAL' && appState.electricalUnit) backAction = "updateState({electricalUnit: null})";
         if (appState.module === 'PROTECTION' && appState.protectionArea && !appState.protectionEquip) backAction = "updateState({protectionArea: null})";
         if (appState.module === 'PROTECTION' && appState.protectionEquip) backAction = "updateState({protectionEquip: null})";
-        if (appState.module === 'DOCS' && appState.docsPath.length > 0) backAction = "docsGoBack()";
         if (appState.module === 'ROTA') backAction = "updateState({module: 'HOME'})";
         if (appState.module === 'OBSERVATION') backAction = "updateState({module: 'HOME'})";
         if (appState.module === 'LEAVE') backAction = "updateState({module: 'HOME'})";
         if (appState.module === 'DASHBOARD') backAction = "updateState({module: 'HOME'})";
 
-        const homeAction = "updateState({module: 'HOME', docsPath: [], protectionArea: null, protectionEquip: null, electricalUnit: null})";
+        const homeAction = "updateState({module: 'HOME', protectionArea: null, protectionEquip: null, electricalUnit: null})";
 
         let moduleBtnHTML = "";
 
@@ -151,9 +108,6 @@ function updateHeader() {
         } else if (appState.module === 'PROTECTION') {
             const moduleAction = "updateState({module: 'PROTECTION', protectionArea: null, protectionEquip: null})";
             moduleBtnHTML = `<button class="nav-pill-btn" onclick="${moduleAction}">${iconProt} <span class="nav-text">Equipment Protection</span></button>`;
-        } else if (appState.module === 'DOCS') {
-            const moduleAction = "updateState({module: 'DOCS', docsPath: []})";
-            moduleBtnHTML = `<button class="nav-pill-btn" onclick="${moduleAction}">${iconDocs} <span class="nav-text">Operation Documents</span></button>`;
         } else if (appState.module === 'ROTA') {
             const moduleAction = "updateState({module: 'ROTA'})";
             moduleBtnHTML = `<button class="nav-pill-btn" onclick="${moduleAction}">${iconCalendar} <span class="nav-text">Shift Rota</span></button>`;
@@ -191,7 +145,7 @@ function renderApp() {
         case 'HOME': container.innerHTML = renderHome(); break;
         case 'ELECTRICAL': container.innerHTML = renderElectrical(); setupElecSearch(); break;
         case 'PROTECTION': container.innerHTML = renderProtection(); setupProtSearch(); break;
-        case 'DOCS': container.innerHTML = renderDocs(); setupDocsSearch(); break;
+        //case 'DOCS': container.innerHTML = renderDocs(); break;
         case 'ROTA': container.innerHTML = renderRota(); new CalendarApp(); break;
         case 'OBSERVATION': container.innerHTML = renderObservation(); break;
         case 'LEAVE': container.innerHTML = renderPlaceholder('Leave Planner', 'Manage team leaves'); break;
@@ -228,7 +182,7 @@ function renderHome() {
                 </div>
                 <div class="card-desc" style="margin-top:0;">Browse protection logic for Boiler, Turbine, Offsite and FGD area equipments</div>
             </button>
-            <button class="ui-card" style="flex-direction: column; align-items: normal;" onclick="updateState({module: 'DOCS', docsPath: []})">
+            <button class="ui-card" style="flex-direction: column; align-items: normal;" onclick="openDocsPowerApp()">
                 <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
                     <div class="card-icon-box" style="background: color-mix(in srgb, var(--module-docs) 15%, var(--card)); color: var(--module-docs); flex-shrink: 0; width: 2.5rem; height: 2.5rem;">${iconDocs}</div>
                     <div style="display: flex; flex-direction: column;">
@@ -310,15 +264,28 @@ function renderLogin() {
                 <h2 class="page-title font-mono" style="margin-bottom: 0.5rem; width: 100%;">Integrated Operation Portal</h2>
                 <p class="page-subtitle" id="loginMsg" style="margin-bottom: 2rem;">Enter Employee ID to proceed</p>
 
+                <!-- STEP 1: Enter ID -->
                 <div id="login-step-1" style="width: 100%;">
                     <input type="text" id="empIdInput" class="ui-input font-mono" placeholder="Employee ID" style="margin-bottom: 1rem; text-align: center; width: 100%; text-transform: uppercase;" autocomplete="off" onkeypress="if(event.key === 'Enter') verifyEmpId()">
-                    <button class="nav-pill-btn" style="width: 100%; justify-content: center; padding: 0.75rem;" onclick="verifyEmpId()">Next</button>
+                    <button id="btnNext" class="nav-pill-btn" style="width: 100%; justify-content: center; padding: 0.75rem;" onclick="verifyEmpId()">Next</button>
                 </div>
 
+                <!-- STEP 2: Standard Password Login -->
                 <div id="login-step-2" style="width: 100%; display: none;">
                     <input type="password" id="empPwdInput" class="ui-input" placeholder="Password" style="margin-bottom: 1rem; text-align: center; width: 100%;" onkeypress="if(event.key === 'Enter') verifyPassword()">
-                    <button class="nav-pill-btn" style="width: 100%; justify-content: center; padding: 0.75rem;" onclick="verifyPassword()">Log In</button>
+                    <button id="btnLogin" class="nav-pill-btn" style="width: 100%; justify-content: center; padding: 0.75rem;" onclick="verifyPassword()">Log In</button>
                     <button class="nav-pill-btn" style="width: 100%; justify-content: center; padding: 0.75rem; margin-top: 0.75rem; background: transparent; border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);" onclick="resetLogin()">Back</button>
+                </div>
+
+                <!-- STEP 3: First-time Password Setup -->
+                <div id="login-step-3" style="width: 100%; display: none;">
+                    <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 1rem; font-size: 0.85rem; color: #ef4444;">
+                        Account activation required. Please set your new secure password.
+                    </div>
+                    <input type="password" id="newPwdInput" class="ui-input" placeholder="New Password" style="margin-bottom: 0.75rem; text-align: center; width: 100%;">
+                    <input type="password" id="confirmPwdInput" class="ui-input" placeholder="Confirm Password" style="margin-bottom: 1rem; text-align: center; width: 100%;" onkeypress="if(event.key === 'Enter') setNewPassword()">
+                    <button id="btnSetPwd" class="nav-pill-btn" style="width: 100%; justify-content: center; padding: 0.75rem; background: var(--module-protection);" onclick="setNewPassword()">Set Password & Log In</button>
+                    <button class="nav-pill-btn" style="width: 100%; justify-content: center; padding: 0.75rem; margin-top: 0.75rem; background: transparent; border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);" onclick="resetLogin()">Cancel</button>
                 </div>
             </div>
         </div>
@@ -328,40 +295,135 @@ function renderLogin() {
 // Global variable to hold ID between steps
 let tempEmpId = "";
 
-window.verifyEmpId = function () {
+// Client-side SHA-256 Hashing Function
+async function hashPassword(message) {
+    const msgBuffer = new TextEncoder().encode(message);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+window.verifyEmpId = async function () {
     const idInput = document.getElementById('empIdInput').value.trim().toUpperCase();
     const msg = document.getElementById('loginMsg');
+    const btn = document.getElementById('btnNext');
 
     if (!idInput) {
         msg.innerHTML = '<span style="color: #ef4444;">Please enter an Employee ID</span>';
         return;
     }
 
-    if (empData[idInput]) {
-        tempEmpId = idInput;
-        document.getElementById('login-step-1').style.display = 'none';
-        document.getElementById('login-step-2').style.display = 'block';
-        msg.innerHTML = `Welcome, <strong>${empData[idInput].name}</strong><br><span style="font-size: 0.9em; opacity: 0.8;">Enter your password</span>`;
-        setTimeout(() => document.getElementById('empPwdInput').focus(), 50);
-    } else {
-        msg.innerHTML = '<span style="color: #ef4444;">Contact admin for access</span>';
-        document.getElementById('empIdInput').value = '';
+    btn.innerText = "Checking...";
+    btn.disabled = true;
+
+    try {
+        const response = await fetch(AUTH_API_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: "checkUser", empId: idInput })
+        });
+        const result = await response.json();
+
+        if (result.exists) {
+            tempEmpId = idInput;
+            document.getElementById('login-step-1').style.display = 'none';
+
+            if (result.needsReset) {
+                // Route to Set Password screen
+                document.getElementById('login-step-3').style.display = 'block';
+                msg.innerHTML = `Welcome, <strong>${result.name}</strong>`;
+                setTimeout(() => document.getElementById('newPwdInput').focus(), 50);
+            } else {
+                // Route to standard Login screen
+                document.getElementById('login-step-2').style.display = 'block';
+                msg.innerHTML = `Welcome back, <strong>${result.name}</strong><br><span style="font-size: 0.9em; opacity: 0.8;">Enter your password</span>`;
+                setTimeout(() => document.getElementById('empPwdInput').focus(), 50);
+            }
+        } else {
+            msg.innerHTML = '<span style="color: #ef4444;">ID not found. Contact admin.</span>';
+            document.getElementById('empIdInput').value = '';
+        }
+    } catch (error) {
+        msg.innerHTML = '<span style="color: #ef4444;">Connection error. Try again.</span>';
+    } finally {
+        btn.innerText = "Next";
+        btn.disabled = false;
     }
 };
 
-window.verifyPassword = function () {
+window.setNewPassword = async function () {
+    const newPwd = document.getElementById('newPwdInput').value;
+    const confirmPwd = document.getElementById('confirmPwdInput').value;
+    const msg = document.getElementById('loginMsg');
+    const btn = document.getElementById('btnSetPwd');
+
+    if (newPwd.length < 6) {
+        msg.innerHTML = '<span style="color: #ef4444;">Password must be at least 6 characters</span>';
+        return;
+    }
+    if (newPwd !== confirmPwd) {
+        msg.innerHTML = '<span style="color: #ef4444;">Passwords do not match</span>';
+        return;
+    }
+
+    btn.innerText = "Saving...";
+    btn.disabled = true;
+
+    try {
+        const hashedPwd = await hashPassword(newPwd);
+        const response = await fetch(AUTH_API_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: "setPassword", empId: tempEmpId, passwordHash: hashedPwd })
+        });
+        const result = await response.json();
+
+        if (result.status === 'success') {
+            localStorage.setItem('opsPortalUser', tempEmpId);
+            localStorage.setItem('opsPortalUserName', result.name);
+            localStorage.setItem('opsPortalUserGroup', result.group || 'N/A');
+            updateState({ module: 'HOME', isAuthenticated: true }, false);
+        } else {
+            msg.innerHTML = '<span style="color: #ef4444;">Failed to save password.</span>';
+        }
+    } catch (error) {
+        msg.innerHTML = '<span style="color: #ef4444;">Connection error. Try again.</span>';
+    } finally {
+        btn.innerText = "Set Password & Log In";
+        btn.disabled = false;
+    }
+};
+
+window.verifyPassword = async function () {
     const pwdInput = document.getElementById('empPwdInput').value;
     const msg = document.getElementById('loginMsg');
+    const btn = document.getElementById('btnLogin');
 
-    if (empData[tempEmpId] && empData[tempEmpId].password === pwdInput) {
-        // Save the authenticated user to browser storage
-        localStorage.setItem('opsPortalUser', tempEmpId);
+    if (!pwdInput) return;
 
-        // Authenticate and push to HOME
-        updateState({ module: 'HOME', isAuthenticated: true }, false);
-    } else {
-        msg.innerHTML = '<span style="color: #ef4444;">Incorrect password</span>';
-        document.getElementById('empPwdInput').value = '';
+    btn.innerText = "Verifying...";
+    btn.disabled = true;
+
+    try {
+        const hashedPwd = await hashPassword(pwdInput);
+        const response = await fetch(AUTH_API_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: "loginUser", empId: tempEmpId, passwordHash: hashedPwd })
+        });
+        const result = await response.json();
+
+        if (result.status === 'success') {
+            localStorage.setItem('opsPortalUser', tempEmpId);
+            localStorage.setItem('opsPortalUserName', result.name);
+            localStorage.setItem('opsPortalUserGroup', result.group || 'N/A');
+            updateState({ module: 'HOME', isAuthenticated: true }, false);
+        } else {
+            msg.innerHTML = `<span style="color: #ef4444;">${result.message}</span>`;
+            document.getElementById('empPwdInput').value = '';
+        }
+    } catch (error) {
+        msg.innerHTML = '<span style="color: #ef4444;">Connection error. Try again.</span>';
+    } finally {
+        btn.innerText = "Log In";
+        btn.disabled = false;
     }
 };
 
@@ -369,18 +431,22 @@ window.resetLogin = function () {
     tempEmpId = "";
     document.getElementById('login-step-1').style.display = 'block';
     document.getElementById('login-step-2').style.display = 'none';
+    document.getElementById('login-step-3').style.display = 'none';
     document.getElementById('empIdInput').value = '';
     document.getElementById('empPwdInput').value = '';
+    document.getElementById('newPwdInput').value = '';
+    document.getElementById('confirmPwdInput').value = '';
     document.getElementById('loginMsg').innerText = 'Enter Employee ID to proceed';
 };
 
 window.logoutUser = function () {
     localStorage.removeItem('opsPortalUser');
+    localStorage.removeItem('opsPortalUserName');
+    localStorage.removeItem('opsPortalUserGroup');
     tempEmpId = "";
     updateState({
         module: 'LOGIN',
         isAuthenticated: false,
-        docsPath: [],
         protectionArea: null,
         protectionEquip: null,
         electricalUnit: null
@@ -598,182 +664,10 @@ function setupProtSearch() {
 }
 
 // ------------------------------ DOCUMENTS --------------------------------
-function formatName(n) { return n.replace(/\.[^/.]+$/, ""); }
-
-function renderDocs() {
-    // 1. Loading State Check (Only shown if completely empty)
-    if (isDocsLoading && docData.length === 0) {
-        return `
-            <div class="page-head">
-                <h2 class="page-title font-mono">Operation Documents</h2>
-                <p class="page-subtitle">Looking for new updates...</p>
-            </div>
-            <div style="text-align:center; padding: 4rem 1rem; color: var(--muted-foreground);">
-                <div style="margin-bottom: 1rem;">
-                    <svg class="spin-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>
-                </div>
-                Syncing updates please wait for a moment...
-            </div>
-        `;
-    }
-
-    // 2. Error State Check
-    if (docsError && docData.length === 0) {
-        return `
-            <div class="page-head">
-                <h2 class="page-title font-mono">Operation Documents</h2>
-                <p class="page-subtitle text-muted">Sync Failed</p>
-            </div>
-            <div style="text-align:center; color: var(--module-electrical); padding: 2rem;">
-                <strong>Connection Error:</strong> ${docsError}
-            </div>
-        `;
-    }
-
-    // 3. Normal Render
-    const currentStr = appState.docsPath.join('/');
-    const isRoot = appState.docsPath.length === 0;
-
-    let subF = new Set();
-    let files = [];
-
-    if (isRoot) {
-        docData.forEach(d => { if (d.path.length > 0) subF.add(d.path[0]); });
-    } else {
-        docData.forEach(d => {
-            const pStr = d.path.join('/');
-            if (pStr.startsWith(currentStr + '/') && d.path.length > appState.docsPath.length) {
-                subF.add(d.path[appState.docsPath.length]);
-            } else if (pStr === currentStr) {
-                files.push(d);
-            }
-        });
-    }
-
-    let headText = isRoot ? 'Operation Documents' : appState.docsPath[appState.docsPath.length - 1];
-
-    let breadcrumbHTML = '';
-    if (!isRoot) {
-        let pathLinks = `<span style="cursor:pointer; color:var(--muted-foreground); transition:color 0.2s;" onmouseover="this.style.color='var(--foreground)'" onmouseout="this.style.color='var(--muted-foreground)'" onclick="updateState({docsPath: []})">Library</span>`;
-        let curPathArr = [];
-        appState.docsPath.forEach((part, idx) => {
-            curPathArr.push(part);
-            let pStr = JSON.stringify(curPathArr).replace(/"/g, "&quot;");
-            if (idx === appState.docsPath.length - 1) {
-                pathLinks += ` <span style="color:var(--muted-foreground); margin:0 0.3rem;">/</span> <span style="color:var(--muted-foreground);">${part}</span>`;
-            } else {
-                pathLinks += ` <span style="color:var(--muted-foreground); margin:0 0.3rem;">/</span> <span style="cursor:pointer; color:var(--muted-foreground); transition:color 0.2s;" onmouseover="this.style.color='var(--foreground)'" onmouseout="this.style.color='var(--muted-foreground)'" onclick='updateState({docsPath: ${pStr}})'>${part}</span>`;
-            }
-        });
-        breadcrumbHTML = `<div class="page-subtitle">${pathLinks}</div>`;
-    }
-
-    let searchHTML = isRoot ? `
-        <div class="search-wrapper">
-            ${searchBtn}
-            <input type="text" id="docsSearchInput" class="ui-input" placeholder="Search for any document in library..." autocomplete="off">
-            <div id="docsDropdown" class="search-dropdown"></div>
-        </div>
-    ` : '';
-
-    let content = '';
-    [...subF].sort().forEach(folder => {
-        content += `
-            <button class="ui-card" style="padding: 1rem;" onclick="docsNavigate('${folder}')">
-                <div style="display:flex; align-items:center; gap:0.9rem;">
-                    <div class="card-icon-box" style="width: 2.25rem; height: 2.25rem; flex-shrink: 0;">${iconFolder}</div>
-                    <span class="card-title font-mono" style="text-align:left;">${folder}</span>
-                </div>
-            </button>
-        `;
-    });
-
-    files.forEach(f => {
-        const url = `https://drive.google.com/file/d/${f.id}/preview`;
-        const cn = formatName(f.name).replace(/'/g, "\\'");
-        content += `
-            <button class="ui-card" style="padding: 0.8rem;" onclick="openDocument('${url}', '${cn}')">
-                <div style="display:flex; align-items:center; gap:0.6rem;">
-                    <div class="card-icon-box" style="width: 1.65rem; height: 1.65rem; flex-shrink: 0; background: white; box-shadow: none;">${iconFile}</div>
-                    <span class="card-title font-mono" style="font-size:1rem; text-align: left;">${formatName(f.name)}</span>
-                </div>
-            </button>
-        `;
-    });
-
-    if (!subF.size && !files.length) {
-        content = '<div class="text-muted">No item in this library</div>';
-    }
-
-    return `
-        <div class="top-bar">
-            <div class="page-head">
-                <h2 class="page-title font-mono">${headText}</h2>
-                ${breadcrumbHTML}
-                ${isRoot ? '<p class="page-subtitle">Search globally or select a folder</p>' : ''}
-            </div>
-            ${searchHTML}
-        </div>
-        <div class="item-grid">
-            ${content}
-        </div>
-    `;
-}
-
-function setupDocsSearch() {
-    const input = document.getElementById('docsSearchInput');
-    const drop = document.getElementById('docsDropdown');
-    if (!input) return;
-
-    input.addEventListener('input', e => {
-        const words = e.target.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-        if (!words.length) { drop.style.display = 'none'; return; }
-
-        const matches = docData.filter(d => words.every(w => d.name.toLowerCase().includes(w))).slice(0, 30);
-        if (matches.length > 0) {
-            drop.innerHTML = matches.map(d => {
-                const u = `https://drive.google.com/file/d/${d.id}/preview`;
-                const n = formatName(d.name).replace(/'/g, "\\'");
-                return `
-                    <div class="search-drop-item" onclick="openDocument('${u}', '${n}')">
-                        <div class="sdi-main">${formatName(d.name)}</div>
-                        <div class="sdi-sub">Path: ${d.path.join(' / ')}</div>
-                    </div>
-                `;
-            }).join('');
-        } else {
-            drop.innerHTML = '<div class="search-drop-item text-muted text-center" style="cursor:default">No match in this library</div>';
-        }
-        drop.style.display = 'block';
-    });
-
-    document.addEventListener('click', e => {
-        if (!input.contains(e.target) && !drop.contains(e.target)) drop.style.display = 'none';
-    });
-}
-
-function docsNavigate(folder) { updateState({ docsPath: [...appState.docsPath, folder] }); }
-function docsGoBack() { const np = [...appState.docsPath]; np.pop(); updateState({ docsPath: np }); }
-
-function openDocument(url, title) {
-    document.getElementById('modalTitle').innerText = title;
-    document.getElementById('docViewer').src = url;
-    document.getElementById('docModal').style.display = 'block';
-    document.body.style.overflow = 'hidden';
-
-    // Allow pinch-zoom inside the iframe by unlocking the parent viewport
-    let viewportMeta = document.querySelector('meta[name="viewport"]');
-    if (viewportMeta) viewportMeta.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes");
-}
-
-function closeDocument() {
-    document.getElementById('docModal').style.display = 'none';
-    document.getElementById('docViewer').src = '';
-    document.body.style.overflow = 'auto';
-
-    // Lock the viewport again when returning to the app shell
-    let viewportMeta = document.querySelector('meta[name="viewport"]');
-    if (viewportMeta) viewportMeta.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no");
+function openDocsPowerApp() {
+    // window.location.href = DOCS_POWERAPP_URL;
+    // If you prefer opening the Power App in a new tab instead, swap the line above with:
+    window.open(DOCS_POWERAPP_URL, '_blank', 'noopener,noreferrer');
 }
 
 // ------------------------------ SHIFT ROTA -------------------------------
