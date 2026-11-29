@@ -43,7 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Check for an existing saved login session
     const savedUser = localStorage.getItem('opsPortalUser');
-    if (savedUser && empData[savedUser]) {
+    if (savedUser) {
         appState.isAuthenticated = true;
         appState.module = 'HOME';
     } else {
@@ -664,7 +664,6 @@ function setupProtSearch() {
 }
 
 // ------------------------------ DOCUMENTS --------------------------------
-// ------------------------------ DOCUMENTS --------------------------------
 let docsPopupRef = null;
 
 function openDocsPowerApp() {
@@ -845,8 +844,8 @@ class CalendarApp {
 
 // ------------------------------ WALKDOWN OBSERVATION ------------------------------
 function renderObservation() {
-    const userId = localStorage.getItem('opsPortalUser');
-    const userName = (userId && empData[userId]) ? empData[userId].name : 'Unknown User';
+    const userId = localStorage.getItem('opsPortalUser') || 'Unknown';
+    const userName = localStorage.getItem('opsPortalUserName') || 'Unknown User';
 
     // Format current date for default value
     const today = new Date().toISOString().split('T')[0];
@@ -944,9 +943,9 @@ window.submitObservation = async function (e) {
     submitBtn.disabled = true;
 
     // Get Active User
-    const userId = localStorage.getItem('opsPortalUser');
-    const userName = (userId && empData[userId]) ? empData[userId].name : 'Unknown';
-    const userGroup = (userId && empData[userId] && empData[userId].group) ? empData[userId].group : 'N/A';
+    const userId = localStorage.getItem('opsPortalUser') || 'Unknown';
+    const userName = localStorage.getItem('opsPortalUserName') || 'Unknown User';
+    const userGroup = localStorage.getItem('opsPortalUserGroup') || 'N/A';
 
     // Bundle Data
     const payload = {
