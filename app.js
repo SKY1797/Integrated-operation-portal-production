@@ -15,7 +15,7 @@ const protData = typeof protectionData !== 'undefined' ? protectionData : {};
 const AUTH_API_URL = 'https://script.google.com/macros/s/AKfycbxXWpzssxXDkF40p-VNRWVPE85g4WoSw12e0dS2D7_MdfVM6qsOfHlz-dJEmif01TlB/exec';
 
 // OPERATION DOCUMENTS POWER APP URL
-const DOCS_POWERAPP_URL = 'https://apps.powerapps.com/play/e/default-2c631f90-6a65-4bb3-a626-c0f6f5790a9a/a/5fe219d4-7306-4828-866a-2a69bce13f63?tenantId=2c631f90-6a65-4bb3-a626-c0f6f5790a9a&hint=ca60cad3-ee40-468a-80d2-a3a30d2ffa37&sourcetime=1795866661134';
+// const DOCS_POWERAPP_URL = 'https://apps.powerapps.com/play/e/default-2c631f90-6a65-4bb3-a626-c0f6f5790a9a/a/5fe219d4-7306-4828-866a-2a69bce13f63?tenantId=2c631f90-6a65-4bb3-a626-c0f6f5790a9a&hint=ca60cad3-ee40-468a-80d2-a3a30d2ffa37&sourcetime=1795866661134';
 
 // Modern SVG Icons
 const iconArrowRight = `<svg class="card-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>`;
