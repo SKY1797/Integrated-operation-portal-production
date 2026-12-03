@@ -664,39 +664,20 @@ function setupProtSearch() {
 }
 
 // ------------------------------ DOCUMENTS --------------------------------
-let docsPopupRef = null;
+const DOCS_POWERAPP_URL = 'https://apps.powerapps.com/play/e/default-2c631f90-6a65-4bb3-a626-c0f6f5790a9a/a/86a9cf8c-9ac1-4e1d-9c74-92a15806aa49?tenantId=2c631f90-6a65-4bb3-a626-c0f6f5790a9a&hint=c69181bc-2cb8-4e99-8474-5a7e3bd89995&sourcetime=1796315273239';
+const DOCS_POWERAPP_ID = '86a9cf8c-9ac1-4e1d-9c74-92a15806aa49';
 
 function openDocsPowerApp() {
-    const isIOSStandalone = ('standalone' in window.navigator) && window.navigator.standalone === true;
-    const isStandalonePWA = window.matchMedia('(display-mode: standalone)').matches || isIOSStandalone;
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const isStandalonePWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
-    if (isIOSStandalone) {
-        // Avoids the blank in-app Safari sheet on iOS Home Screen PWAs
-        window.open(DOCS_POWERAPP_URL, '_top');
+    if (isMobile && isStandalonePWA) {
+        window.location.href = `ms-apps:///providers/Microsoft.PowerApps/apps/${DOCS_POWERAPP_ID}`;
         return;
     }
 
-    if (isStandalonePWA) {
-        // Keep a window reference on Android PWAs so the blank redirect tab can close on return
-        docsPopupRef = window.open(DOCS_POWERAPP_URL, '_blank');
-        return;
-    }
-
-    // Standard desktop / mobile browser tab
     window.open(DOCS_POWERAPP_URL, '_blank', 'noopener,noreferrer');
 }
-
-// Close any leftover blank redirect tab when returning to an installed Android PWA
-document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && docsPopupRef && !docsPopupRef.closed) {
-        try {
-            docsPopupRef.close();
-        } catch (e) {
-            // Ignore cross-origin close restrictions
-        }
-        docsPopupRef = null;
-    }
-});
 
 // ------------------------------ SHIFT ROTA -------------------------------
 function renderRota() {
