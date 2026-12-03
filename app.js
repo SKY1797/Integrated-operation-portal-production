@@ -15,7 +15,7 @@ const protData = typeof protectionData !== 'undefined' ? protectionData : {};
 const AUTH_API_URL = 'https://script.google.com/macros/s/AKfycbxXWpzssxXDkF40p-VNRWVPE85g4WoSw12e0dS2D7_MdfVM6qsOfHlz-dJEmif01TlB/exec';
 
 // OPERATION DOCUMENTS POWER APP URL
-// const DOCS_POWERAPP_URL = 'https://apps.powerapps.com/play/e/default-2c631f90-6a65-4bb3-a626-c0f6f5790a9a/a/5fe219d4-7306-4828-866a-2a69bce13f63?tenantId=2c631f90-6a65-4bb3-a626-c0f6f5790a9a&hint=ca60cad3-ee40-468a-80d2-a3a30d2ffa37&sourcetime=1795866661134';
+const DOCS_POWERAPP_URL = 'https://apps.powerapps.com/play/e/default-2c631f90-6a65-4bb3-a626-c0f6f5790a9a/a/5fe219d4-7306-4828-866a-2a69bce13f63?tenantId=2c631f90-6a65-4bb3-a626-c0f6f5790a9a&hint=ca60cad3-ee40-468a-80d2-a3a30d2ffa37&sourcetime=1795866661134';
 
 // Modern SVG Icons
 const iconArrowRight = `<svg class="card-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>`;
@@ -664,18 +664,29 @@ function setupProtSearch() {
 }
 
 // ------------------------------ DOCUMENTS --------------------------------
-const DOCS_POWERAPP_URL = 'https://apps.powerapps.com/play/e/default-2c631f90-6a65-4bb3-a626-c0f6f5790a9a/a/86a9cf8c-9ac1-4e1d-9c74-92a15806aa49?tenantId=2c631f90-6a65-4bb3-a626-c0f6f5790a9a&hint=c69181bc-2cb8-4e99-8474-5a7e3bd89995&sourcetime=1796315273239';
-const DOCS_POWERAPP_ID = '86a9cf8c-9ac1-4e1d-9c74-92a15806aa49';
-
+// ------------------------------ DOCUMENTS --------------------------------
 function openDocsPowerApp() {
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    const isStandalonePWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIOSStandalone = ('standalone' in window.navigator) && window.navigator.standalone === true;
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const isStandalonePWA = window.matchMedia('(display-mode: standalone)').matches || isIOSStandalone;
 
-    if (isMobile && isStandalonePWA) {
-        window.location.href = `ms-apps:///providers/Microsoft.PowerApps/apps/${DOCS_POWERAPP_ID}`;
+    // 1. iOS Home Screen PWA (unchanged - working)
+    if (isIOSStandalone) {
+        window.open(DOCS_POWERAPP_URL, '_top');
         return;
     }
 
+    // 2. Android Home Screen PWA: open Power Apps directly without a Custom Tab
+    if (isAndroid && isStandalonePWA) {
+        const urlWithoutProtocol = DOCS_POWERAPP_URL.replace(/^https?:\/\//i, '');
+        const fallbackUrl = encodeURIComponent(DOCS_POWERAPP_URL);
+        const intentUrl = `intent://${urlWithoutProtocol}#Intent;scheme=https;package=com.microsoft.msapps;S.browser_fallback_url=${fallbackUrl};end`;
+
+        window.location.href = intentUrl;
+        return;
+    }
+
+    // 3. Desktop & regular browser tabs
     window.open(DOCS_POWERAPP_URL, '_blank', 'noopener,noreferrer');
 }
 
