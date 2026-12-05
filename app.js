@@ -76,6 +76,20 @@ function updateState(newState, pushHistory = true) {
         return;
     }
 
+    // Returning to HOME via in-app Back or header logo: reset paths & wipe Forward history
+    if (newState.module === 'HOME') {
+        const alreadyHome = appState.module === 'HOME';
+        appState = { ...getDefaultState('HOME'), isAuthenticated: true };
+
+        if (alreadyHome) {
+            history.replaceState(getDefaultState('HOME'), '', '');
+        } else {
+            history.pushState(getDefaultState('HOME'), '', '');
+        }
+        renderApp();
+        return;
+    }
+
     appState = { ...appState, ...newState, isAuthenticated: true };
 
     // Strip isAuthenticated so old history entries can never spoof a logged-in session
@@ -100,15 +114,23 @@ function handlePopState(event) {
         return;
     }
 
-    // 2. LOGGED IN: Block jumping back to LOGIN or a null/base entry
-    if (!event.state || event.state.module === 'LOGIN' || event.state.isHomeBase) {
+    // 2. ALREADY ON HOME: Ignore native Back and Forward completely without re-rendering
+    if (appState.module === 'HOME') {
+        appState = { ...getDefaultState('HOME'), isAuthenticated: true };
+        history.pushState(getDefaultState('HOME'), '', '');
+        return;
+    }
+
+    // 3. JUST ARRIVED AT HOME (from any module via native Back):
+    // Reset all module paths and push a fresh HOME entry to wipe Forward history immediately
+    if (!event.state || event.state.module === 'LOGIN' || event.state.module === 'HOME' || event.state.isHomeBase) {
         appState = { ...getDefaultState('HOME'), isAuthenticated: true };
         history.pushState(getDefaultState('HOME'), '', '');
         renderApp();
         return;
     }
 
-    // 3. Normal Back/Forward navigation across modules while logged in
+    // 4. Normal Back/Forward navigation inside modules while logged in
     appState = { ...getDefaultState('HOME'), ...event.state, isAuthenticated: true };
     renderApp();
 }
