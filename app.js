@@ -555,7 +555,7 @@ function renderElectrical() {
                 </div>
                 <div class="elec-note-content">
                     <span class="elec-note-title font-mono">Note</span>
-                    <p class="elec-note-text">Verify equipment's module / breaker name plate before attempting isolation / normalisation of electrical supply for safety.</p>
+                    <p class="elec-note-text">Verify equipment's module / breaker name plate before attempting isolation / normalisation of electrical supply.</p>
                 </div>
             </div>
         `;
